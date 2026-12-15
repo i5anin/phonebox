@@ -65,12 +65,16 @@
           "h": 6
         },
         {
-          "id": "gitea",
-          "type": "gitea",
+          "id": "gitea-history",
+          "type": "html",
           "x": 8,
           "y": 0,
           "w": 4,
-          "h": 6
+          "h": 6,
+          "options": {
+            "html": "{{gitea.html}}",
+            "swipe": true
+          }
         }
       ]
     }

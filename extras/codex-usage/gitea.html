@@ -1,0 +1,45 @@
+<style>
+body{margin:0;color:#ebeff7;font:500 clamp(11px,5vw,19px) system-ui;overflow-wrap:anywhere}
+header{position:sticky;top:0;background:#151c27;padding:.65em;color:#a6e78b;font-weight:700}
+section{padding:.55em .7em;border-bottom:1px solid #879ab633}
+small{display:flex;justify-content:space-between;color:#aab8ca;margin-bottom:.3em}
+strong{color:#c3abff}strong.open{color:#63dfb2}strong.closed{color:#f3a98a}
+article{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+</style>
+<main>Загрузка Gitea…</main>
+<script>
+const main = document.querySelector('main');
+let stamp = 0;
+function add(parent, tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function rows(title, items) {
+  add(main, 'header', title);
+  for (const pr of items) {
+    const row = add(main, 'section', '');
+    const meta = add(row, 'small', '');
+    add(meta, 'span', pr.repo + ' #' + pr.number);
+    const status = add(meta, 'strong', pr.status + ' · ' + pr.date);
+    status.className = pr.status === 'Открыт' ? 'open' : pr.status === 'Закрыт' ? 'closed' : '';
+    add(row, 'article', pr.title);
+  }
+}
+phonebox.on('push', items => {
+  const item = items['gitea-history'];
+  if (!item) {
+    stamp = 0;
+    main.textContent = 'Gitea · нет свежих данных';
+    return;
+  }
+  if (stamp === item.at) return;
+  stamp = item.at;
+  const data = item.data;
+  main.replaceChildren();
+  if (data.review.length) rows('На проверку · ' + data.review.length, data.review);
+  rows('Gitea · Мои PR · ' + data.open + ' открыто', data.mine);
+  if (!data.mine.length) add(main, 'section', 'Пока нет PR');
+});
+</script>

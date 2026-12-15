@@ -20,14 +20,45 @@ b{font-size:min(9vw,10vh)}
 #plan strong{display:block;color:#f3f6ff;font-size:1.32em}
 #verdict{margin:1.6vh 0;font-size:.89em;font-weight:600}
 #chart{margin-top:1.5vh}
+section{grid-template-columns:repeat(3,1fr)}
+b{font-size:min(8vw,10vh)}
+#meter{display:flex;align-items:center;justify-content:space-evenly;height:26vh;gap:2vw}
+svg{width:43%;height:100%;overflow:visible}
+svg text{fill:#cad6e5;font:600 13px system-ui;text-anchor:middle}
+#needle{transform-origin:100px 98px;transition:transform .5s ease}
+#speed{font-size:1.18em;font-weight:700}
+#target,#trend{font-size:.83em;color:#becde0}
+#readout{flex:1;line-height:1.38}
+body{padding:2vh 4vw;font-size:min(3.55vw,4.2vh)}
+section{margin:1vh 0}
+b{font-size:min(6vw,7.5vh)}
+#plan{padding:.8vh 0}
+#verdict{margin:1vh 0}
 </style>
-<header><strong>РАСХОД CODEX</strong><span id="time">МСК</span></header>
-<section><div>За 60 минут<b id="hour">—</b></div><div>Сегодня<b id="day">—</b></div></section>
-<div id="plan"><div>Бюджет/ч<strong id="perHour">—</strong></div><div>На 10 ч<strong id="perDay">—</strong></div><div>До вечера<strong id="today">—</strong></div></div>
+<header><strong>РАСХОД CODEX</strong><span id="over"></span><span id="time">МСК</span></header>
+<div id="meter">
+<svg viewBox="0 0 200 116" role="img" aria-label="Скорость относительно нормы, норма по центру">
+  <g fill="none" stroke-width="12">
+    <path d="M16 98 A84 84 0 0 1 98 14" stroke="#52d9b8"/>
+    <path d="M102 14 A84 84 0 0 1 159.4 38.6" stroke="#ffc36d"/>
+    <path d="M161 40.3 A84 84 0 0 1 184 98" stroke="#ff737f"/>
+  </g>
+  <path d="M100 4V26" stroke="#fff" stroke-width="3"/>
+  <text x="100" y="42">Норма</text>
+  <text x="16" y="113">0</text><text x="180" y="113">2×+</text>
+  <g id="needle" visibility="hidden">
+    <path d="M95 98 L100 23 L105 98Z" fill="#fff" stroke="#162232" stroke-width="1.5"/>
+    <circle cx="100" cy="98" r="7" fill="#fff"/>
+  </g>
+</svg>
+<div id="readout"><div id="speed">—</div><div id="target"></div><div id="risk"></div><div id="trend"></div></div>
+</div>
+<section><div>За 15 мин<b id="quarter">—</b></div><div>За 60 мин<b id="hour">—</b></div><div>Сегодня<b id="day">—</b></div></section>
+<div id="plan"><div>На 15 мин<strong id="perQuarter">—</strong></div><div>План дня<strong id="perDay">—</strong></div><div>Осталось<strong id="today">—</strong></div></div>
 <div id="verdict">Ожидание прогноза</div>
-<footer><span id="detail">За 24 часа</span><span id="scale"></span></footer>
+<footer><span id="detail">За 6 часов</span><span id="scale"></span></footer>
 <div id="chart"></div>
-<div class="axis"><span>−24 ч</span><span>−18</span><span>−12</span><span>−6</span><span>Сейчас</span></div>
+<div class="axis"><span>−6 ч</span><span>−4:30</span><span>−3 ч</span><span>−1:30</span><span>Сейчас</span></div>
 <script>
 const el = id => document.getElementById(id);
 let previous;
@@ -35,26 +66,50 @@ phonebox.on('push', items => {
   const data = items?.['codex-usage']?.data;
   if (previous === data?.minute) return;
   previous = data?.minute;
-  const values = data?.hours || [];
-  const amounts = values.map(value => parseFloat(value));
+  const values = data?.quarters || [];
+  const amounts = data?.tokens || [];
+  const compact = n => new Intl.NumberFormat('ru-RU', {notation:'compact',maximumFractionDigits:1}).format(n);
   const maximum = Math.max(1, ...amounts.filter(Number.isFinite));
   el('time').textContent = data ? data.minute + ' МСК' : 'Нет данных';
-  el('hour').textContent = values[23] || '—';
+  el('hour').textContent = data?.value.split('/')[0]?.trim() || '—';
   el('day').textContent = data?.value.split('/')[1]?.trim() || '—';
   const plan = data?.plan;
+  // Estimate tokens per quota point over the same six hours as the chart.
+  const points = amounts.length === 24 && amounts.every(Number.isFinite)
+    ? amounts.reduce((sum, n) => sum + n, 0) : 0;
+  const used = values.reduce((sum, v) => sum + parseFloat(v), 0);
+  const target = plan?.quarters && used > 0 ? points * plan.quarter / used : 0;
+  const exhausted = plan?.quarters > 0 && plan.quarter === 0;
+  const over = el('over');
+  over.textContent = plan?.over > 0 ? 'Сверх плана +' + plan.over.toFixed(2).replace('.', ',') + ' п.п.' : '';
+  over.style.color = '#ffc180';
+  const current = amounts[23];
+  const prior = amounts[22];
+  el('speed').textContent = current == null ? '—' : compact(current) + ' ток. / 15 мин';
+  el('target').textContent = exhausted ? 'Норма 0' : target ? 'Норма ≈ ' + compact(target) : 'Мало данных для нормы';
+  const change = current - prior;
+  el('trend').textContent = current == null ? '' : change === 0 ? 'Темп стабилен' :
+    (change > 0 ? '↑ +' : '↓ −') + compact(Math.abs(change)) + ' за 15 мин';
+  el('needle').setAttribute('visibility', target || exhausted ? 'visible' : 'hidden');
+  const ratio = exhausted && current > 0 ? 2 : target ? current / target : 0;
+  el('needle').style.transform = 'rotate(' + (Math.min(2, ratio) - 1) * 90 + 'deg)';
+  el('risk').style.color = exhausted || ratio > 1.5 ? '#ff8791' : ratio > 1 ? '#ffc36d' : '#62e1ca';
+  el('risk').textContent = exhausted ? 'Бюджет исчерпан' : !target ? '' : ratio > 1 ? 'Риск перерасхода' :
+    ratio < 0.99 ? 'Ниже нормы' : 'В норме';
   const pct = (n, digits=1) => n.toFixed(digits).replace('.', ',') + '%';
-  el('perHour').textContent = plan?.hours ? pct(plan.hour,2) : '—';
-  el('perDay').textContent = plan?.hours ? pct(plan.day) : '—';
-  el('today').textContent = plan ? pct(plan.today) : '—';
+  el('quarter').textContent = data?.quarterUsage || '—';
+  el('perQuarter').textContent = plan?.quarters ? pct(plan.quarter,2) : '—';
+  el('perDay').textContent = plan?.quarters ? pct(plan.day,2) : '—';
+  el('today').textContent = plan ? pct(plan.today,2) : '—';
   const verdict = el('verdict');
   verdict.style.color = '#bdcddd';
   verdict.textContent = plan ? 'До сброса ' + plan.reset + ' · осталось ' + pct(plan.left,0) : 'Нет прогноза';
-  if (plan?.hours && plan.rate != null) {
+  if (plan?.quarters && plan.quarterRate != null) {
     verdict.style.color = plan.enough ? '#62e1ca' : '#ffc180';
-    verdict.textContent = pct(plan.rate) + '/ч · ' + (plan.enough ? 'хватит до ' : 'не хватит до ') + plan.reset;
+    verdict.textContent = '≈ ' + pct(plan.quarterRate,2) + '/15 мин · ' + (plan.enough ? 'хватит до ' : 'не хватит до ') + plan.reset;
   }
-  el('scale').textContent = data ? 'Шкала 0–' + maximum + '%' : '';
-  el('detail').textContent = 'За 24 часа · по часам';
+  el('scale').textContent = amounts.length ? 'Пик ' + compact(Math.max(...amounts)) : '';
+  el('detail').textContent = 'Токены · 6 ч по 15 мин';
   el('chart').replaceChildren();
   values.forEach((value, index) => {
     const button = document.createElement('button');
@@ -64,8 +119,11 @@ phonebox.on('push', items => {
     if (!Number.isFinite(amount)) bar.style.visibility = 'hidden';
     if (amount === 0) bar.style.background = '#65768a';
     const [hour, minute] = data.minute.split(':');
-    const clock = offset => String((Number(hour) + offset) % 24).padStart(2,'0') + ':' + minute;
-    const label = clock(index) + '–' + clock(index + 1) + ' · ' + value;
+    const clock = offset => {
+      const minutes = (Number(hour) * 60 + Number(minute) + 1440 - (24 - offset) * 15) % 1440;
+      return [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, '0')).join(':');
+    };
+    const label = clock(index) + '–' + clock(index + 1) + ' · ' + compact(amount) + ' · ' + value;
     button.setAttribute('aria-label', label);
     button.onclick = () => el('detail').textContent = label;
     button.append(bar);
