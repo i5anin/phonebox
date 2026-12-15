@@ -1,0 +1,78 @@
+{
+  "display": {
+    "idleReturnSec": 0,
+    "switchCountdownSec": 10,
+    "rotationEnabled": false
+  },
+  "pages": [
+    {
+      "id": "ai",
+      "title": "Codex",
+      "icon": "📊",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "quotas",
+          "type": "quotas",
+          "x": 0,
+          "y": 0,
+          "w": 5,
+          "h": 6,
+          "options": {
+            "rotate": false,
+            "pageSize": 1,
+            "rotateInterval": 8,
+            "providers": [
+              "codex"
+            ]
+          }
+        },
+        {
+          "id": "codex-usage",
+          "type": "html",
+          "x": 5,
+          "y": 0,
+          "w": 7,
+          "h": 6,
+          "options": {
+            "transparent": false,
+            "html": "{{usage.html}}",
+            "swipe": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "title": "Sessions",
+      "icon": "🤖",
+      "enabled": true,
+      "widgets": [
+        {
+          "id": "sessions",
+          "type": "sessions",
+          "x": 0,
+          "y": 0,
+          "w": 4,
+          "h": 6
+        },
+        {
+          "id": "github",
+          "type": "github",
+          "x": 4,
+          "y": 0,
+          "w": 4,
+          "h": 6
+        },
+        {
+          "id": "gitea",
+          "type": "gitea",
+          "x": 8,
+          "y": 0,
+          "w": 4,
+          "h": 6
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;padding:4vh 5vw;color:#eef6ff;font:500 min(4vw,5vh) system-ui;display:flex;flex-direction:column;text-align:center;font-variant-numeric:tabular-nums}
+header,footer,.axis{display:flex;justify-content:space-between;align-items:center;color:#acbdcf;font-size:.86em}
+header strong{color:#e4edf7;letter-spacing:.04em}
+section{display:grid;grid-template-columns:1fr 1fr;margin:4vh 0 5vh}
+section div{color:#bcccdc}
+section div+div{border-left:1px solid #8194ae55}
+b{display:block;color:#62e1ca;font-size:min(11vw,15vh);line-height:1.25}
+section div+div b{color:#95baff}
+#chart{display:flex;align-items:end;gap:.72vw;flex:1;min-height:0;margin:3vh 0 1vh;border-block:1px solid #8194ae44;background:linear-gradient(transparent 49%,#8194ae33 50%,transparent 51%)}
+button{flex:1;height:100%;padding:0;border:0;display:flex;align-items:end;background:none}
+i{width:100%;background:#83acfa;border-radius:1vw 1vw 0 0;min-height:2px}
+button:last-child i{background:#62e1ca}
+button:focus{background:#ffffff24}
+body{padding:3vh 4vw;font-size:min(3.8vw,4.6vh)}
+section{margin:2vh 0}
+b{font-size:min(9vw,10vh)}
+#plan{display:grid;grid-template-columns:repeat(3,1fr);background:#8194ae16;border-radius:2vw;padding:1.5vh 0;color:#bdcddd;font-size:.86em}
+#plan strong{display:block;color:#f3f6ff;font-size:1.32em}
+#verdict{margin:1.6vh 0;font-size:.89em;font-weight:600}
+#chart{margin-top:1.5vh}
+</style>
+<header><strong>РАСХОД CODEX</strong><span id="time">МСК</span></header>
+<section><div>За 60 минут<b id="hour">—</b></div><div>Сегодня<b id="day">—</b></div></section>
+<div id="plan"><div>Бюджет/ч<strong id="perHour">—</strong></div><div>На 10 ч<strong id="perDay">—</strong></div><div>До вечера<strong id="today">—</strong></div></div>
+<div id="verdict">Ожидание прогноза</div>
+<footer><span id="detail">За 24 часа</span><span id="scale"></span></footer>
+<div id="chart"></div>
+<div class="axis"><span>−24 ч</span><span>−18</span><span>−12</span><span>−6</span><span>Сейчас</span></div>
+<script>
+const el = id => document.getElementById(id);
+let previous;
+phonebox.on('push', items => {
+  const data = items?.['codex-usage']?.data;
+  if (previous === data?.minute) return;
+  previous = data?.minute;
+  const values = data?.hours || [];
+  const amounts = values.map(value => parseFloat(value));
+  const maximum = Math.max(1, ...amounts.filter(Number.isFinite));
+  el('time').textContent = data ? data.minute + ' МСК' : 'Нет данных';
+  el('hour').textContent = values[23] || '—';
+  el('day').textContent = data?.value.split('/')[1]?.trim() || '—';
+  const plan = data?.plan;
+  const pct = (n, digits=1) => n.toFixed(digits).replace('.', ',') + '%';
+  el('perHour').textContent = plan?.hours ? pct(plan.hour,2) : '—';
+  el('perDay').textContent = plan?.hours ? pct(plan.day) : '—';
+  el('today').textContent = plan ? pct(plan.today) : '—';
+  const verdict = el('verdict');
+  verdict.style.color = '#bdcddd';
+  verdict.textContent = plan ? 'До сброса ' + plan.reset + ' · осталось ' + pct(plan.left,0) : 'Нет прогноза';
+  if (plan?.hours && plan.rate != null) {
+    verdict.style.color = plan.enough ? '#62e1ca' : '#ffc180';
+    verdict.textContent = pct(plan.rate) + '/ч · ' + (plan.enough ? 'хватит до ' : 'не хватит до ') + plan.reset;
+  }
+  el('scale').textContent = data ? 'Шкала 0–' + maximum + '%' : '';
+  el('detail').textContent = 'За 24 часа · по часам';
+  el('chart').replaceChildren();
+  values.forEach((value, index) => {
+    const button = document.createElement('button');
+    const bar = document.createElement('i');
+    const amount = amounts[index];
+    bar.style.height = (amount || 0) / maximum * 100 + '%';
+    if (!Number.isFinite(amount)) bar.style.visibility = 'hidden';
+    if (amount === 0) bar.style.background = '#65768a';
+    const [hour, minute] = data.minute.split(':');
+    const clock = offset => String((Number(hour) + offset) % 24).padStart(2,'0') + ':' + minute;
+    const label = clock(index) + '–' + clock(index + 1) + ' · ' + value;
+    button.setAttribute('aria-label', label);
+    button.onclick = () => el('detail').textContent = label;
+    button.append(bar);
+    el('chart').append(button);
+  });
+});
+</script>
